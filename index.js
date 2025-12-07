@@ -1311,7 +1311,77 @@ console.log('Style Inspector loaded');
     document.addEventListener('click', handleClick, true);
     document.addEventListener('dblclick', handleDoubleClick, true);
 
-    console.log('🔍 Style Inspector loaded! Type "test" to toggle.');
+    // Shake detection for mobile devices
+    let lastShakeTime = 0;
+    let shakeCount = 0;
+    const SHAKE_THRESHOLD = 15; // Acceleration threshold
+    const SHAKE_TIMEOUT = 1000; // Time window for shake count
+    const SHAKES_REQUIRED = 3; // Number of shakes required to toggle
+
+    function handleShake(event) {
+        const acceleration = event.accelerationIncludingGravity;
+        if (!acceleration) return;
+
+        const { x, y, z } = acceleration;
+        const totalAcceleration = Math.sqrt(x * x + y * y + z * z);
+
+        // Detect significant movement
+        if (totalAcceleration > SHAKE_THRESHOLD) {
+            const now = Date.now();
+
+            // Reset shake count if too much time has passed
+            if (now - lastShakeTime > SHAKE_TIMEOUT) {
+                shakeCount = 0;
+            }
+
+            // Only count if enough time between shakes (debounce)
+            if (now - lastShakeTime > 100) {
+                shakeCount++;
+                lastShakeTime = now;
+
+                // Toggle inspector after required shakes
+                if (shakeCount >= SHAKES_REQUIRED) {
+                    toggleInspector();
+                    shakeCount = 0;
+                }
+            }
+        }
+    }
+
+    // Request permission for motion events on iOS 13+
+    function requestMotionPermission() {
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+            DeviceMotionEvent.requestPermission()
+                .then(permissionState => {
+                    if (permissionState === 'granted') {
+                        window.addEventListener('devicemotion', handleShake);
+                        console.log('🔍 Shake detection enabled!');
+                    }
+                })
+                .catch(console.error);
+        } else if ('DeviceMotionEvent' in window) {
+            // Non-iOS devices
+            window.addEventListener('devicemotion', handleShake);
+            console.log('🔍 Shake detection enabled!');
+        }
+    }
+
+    // Auto-enable on non-iOS devices, use touch to request on iOS
+    if (typeof DeviceMotionEvent !== 'undefined') {
+        if (typeof DeviceMotionEvent.requestPermission === 'function') {
+            // iOS 13+ requires user gesture to request permission
+            document.addEventListener('touchend', function enableShake() {
+                requestMotionPermission();
+                document.removeEventListener('touchend', enableShake);
+            }, { once: true });
+            console.log('🔍 Style Inspector loaded! Type "test" or tap & shake phone to toggle.');
+        } else {
+            requestMotionPermission();
+            console.log('🔍 Style Inspector loaded! Type "test" or shake phone to toggle.');
+        }
+    } else {
+        console.log('🔍 Style Inspector loaded! Type "test" to toggle.');
+    }
 
     // -------------------------------------------------------------------------
     // SKIM MODE
